@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>예림이의 생일 이야기</title>
+  <style>
+    body { margin:0; min-height:100vh; font-family:"Noto Sans KR","Apple SD Gothic Neo",sans-serif; background:linear-gradient(135deg,#fff8ea,#ffe7ef); display:flex; flex-direction:column; align-items:center; overflow:hidden; }
+    h1 { margin:10px 0 4px; color:#ff7188; font-size:clamp(24px,5vw,42px); letter-spacing:-.04em; text-align:center; }
+    .viewer { position:relative; width:98vw; height:82vh; max-width:1600px; display:flex; align-items:center; justify-content:center; }
+    .card { width:100%; height:100%; background:rgba(255,255,255,.75); border-radius:20px; box-shadow:0 20px 32px rgba(65,35,26,.18); padding:0; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+    #pageImg { width:100%; height:100%; object-fit:contain; border-radius:16px; transition:opacity .2s ease, transform .2s ease; user-select:none; -webkit-user-drag:none; }
+    #pageImg.fade { opacity:0; transform:translateY(8px) scale(.98); }
+    .nav { position:absolute; top:50%; transform:translateY(-50%); width:52px; height:52px; border:0; border-radius:50%; background:white; color:#ff7188; font-size:36px; font-weight:bold; box-shadow:0 8px 18px rgba(0,0,0,.15); cursor:pointer; z-index:10; }
+    .nav:disabled { opacity:.3; cursor:not-allowed; }
+    #prevBtn { left:8px; }
+    #nextBtn { right:8px; }
+    .controls { margin:10px 0; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; align-items:center; }
+    button { border:0; border-radius:999px; padding:10px 14px; background:white; font-weight:bold; cursor:pointer; box-shadow:0 6px 14px rgba(0,0,0,.12); }
+    .primary { background:linear-gradient(135deg,#ff7188,#ffb26b); color:white; }
+    .counter { font-weight:bold; opacity:.75; background:rgba(255,255,255,.8); border-radius:999px; padding:10px 14px; box-shadow:0 6px 14px rgba(0,0,0,.08); }
+    .heart { position:fixed; bottom:-30px; font-size:24px; animation:rise 2.8s ease-out forwards; pointer-events:none; z-index:99; }
+    @keyframes rise { from { transform:translateY(0) scale(.8); opacity:0; } 15% { opacity:1; } to { transform:translateY(-110vh) scale(1.5) rotate(25deg); opacity:0; } }
+    @media (max-width:600px) { h1 { font-size:22px; } .viewer { width:100vw; height:78vh; } .card { border-radius:12px; } #pageImg { border-radius:10px; } .nav { width:44px; height:44px; font-size:30px; } #prevBtn { left:4px; } #nextBtn { right:4px; } button,.counter { font-size:12px; padding:9px 11px; } }
+  </style>
+</head>
+<body>
+  <h1>예림이의 생일 이야기</h1>
+  <div class="viewer">
+    <button class="nav" id="prevBtn" aria-label="이전 페이지">‹</button>
+    <div class="card"><img id="pageImg" src="images/cover.jpg" alt="표지"></div>
+    <button class="nav" id="nextBtn" aria-label="다음 페이지">›</button>
+  </div>
+  <div class="controls">
+    <button class="primary" id="playBtn">🔊 자동 읽기 시작</button>
+    <span class="counter" id="counter">표지</span>
+  </div>
+  <audio id="narration"></audio>
+  <script>
+    const pages = [
+      "images/cover.jpg",
+      "images/page01.jpg", "images/page02.jpg", "images/page03.jpg", "images/page04.jpg",
+      "images/page05.jpg", "images/page06.jpg", "images/page07.jpg", "images/page08.jpg",
+      "images/page09.jpg", "images/page10.jpg", "images/page11.jpg", "images/page12.jpg",
+      "images/page13.jpg", "images/page14.jpg", "images/page15.jpg", "images/page16.jpg"
+    ];
+
+    const labels = ["표지", ...Array.from({ length: 16 }, (_, i) => `${i + 1} / 16`)];
+
+    const audioFiles = [
+      null,
+      "audio/page01.mp3", "audio/page02.mp3", "audio/page03.mp3", "audio/page04.mp3",
+      "audio/page05.mp3", "audio/page06.mp3", "audio/page07.mp3", "audio/page08.mp3",
+      "audio/page09.mp3", "audio/page10.mp3", "audio/page11.mp3", "audio/page12.mp3",
+      "audio/page13.mp3", "audio/page14.mp3", "audio/page15.mp3", "audio/page16.mp3"
+    ];
+
+    let index = 0;
+    let autoPlay = false;
+    let isRendering = false;
+
+    const pageImg = document.getElementById("pageImg");
+    const counter = document.getElementById("counter");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const playBtn = document.getElementById("playBtn");
+    const narration = document.getElementById("narration");
+
+    function render(options = {}) {
+      const { playAfterRender = false } = options;
+
+      isRendering = true;
+      stopNarration(false);
+
+      pageImg.classList.add("fade");
+
+      setTimeout(() => {
+        pageImg.src = pages[index];
+        pageImg.alt = labels[index];
+        counter.textContent = labels[index];
+
+        prevBtn.disabled = index === 0;
+        nextBtn.disabled = index === pages.length - 1;
+
+        pageImg.classList.remove("fade");
+        isRendering = false;
+
+        if (index === pages.length - 1) {
+          popHearts();
+        }
+
+        if (playAfterRender) {
+          setTimeout(() => playNarration(), 250);
+        }
+      }, 150);
+    }
+
+    function nextPage() {
+      if (index >= pages.length - 1 || isRendering) return;
+      index++;
+      render({ playAfterRender: autoPlay });
+    }
+
+    function prevPage() {
+      if (index <= 0 || isRendering) return;
+      index--;
+      render({ playAfterRender: autoPlay });
+    }
+
+    function stopNarration(updateButton = true) {
+      narration.pause();
+      narration.currentTime = 0;
+
+      if (updateButton) {
+        playBtn.textContent = autoPlay ? "⏸️ 자동 읽기 중지" : "🔊 자동 읽기 시작";
+      }
+    }
+
+    async function playNarration() {
+      const src = audioFiles[index];
+
+      // 표지에는 음성이 없으므로 자동 읽기 시작 시 1페이지로 이동
+      if (!src) {
+        if (autoPlay && index === 0) {
+          index = 1;
+          render({ playAfterRender: true });
+        } else {
+          alert("표지는 음성 없이 시작돼요.");
+        }
+        return;
+      }
+
+      try {
+        const absolute = new URL(src, location.href).href;
+
+        if (narration.src !== absolute) {
+          narration.src = src;
+        }
+
+        await narration.play();
+        playBtn.textContent = autoPlay ? "⏸️ 자동 읽기 중지" : "⏸️ 멈추기";
+      } catch {
+        alert(`${src} 파일을 확인해 주세요.`);
+        autoPlay = false;
+        playBtn.textContent = "🔊 자동 읽기 시작";
+      }
+    }
+
+    function toggleAutoPlay() {
+      autoPlay = !autoPlay;
+
+      if (autoPlay) {
+        playBtn.textContent = "⏸️ 자동 읽기 중지";
+        playNarration();
+      } else {
+        stopNarration();
+        playBtn.textContent = "🔊 자동 읽기 시작";
+      }
+    }
+
+    function popHearts() {
+      for (let i = 0; i < 24; i++) {
+        const heart = document.createElement("div");
+        heart.className = "heart";
+        heart.textContent = ["❤️","💕","💖","🎉","🎂"][Math.floor(Math.random()*5)];
+        heart.style.left = Math.random()*100 + "%";
+        heart.style.animationDelay = Math.random()*0.7 + "s";
+        document.body.appendChild(heart);
+        setTimeout(() => heart.remove(), 3200);
+      }
+    }
+
+    prevBtn.addEventListener("click", prevPage);
+    nextBtn.addEventListener("click", nextPage);
+    playBtn.addEventListener("click", toggleAutoPlay);
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") nextPage();
+      if (e.key === "ArrowLeft") prevPage();
+
+      if (e.key === " ") {
+        e.preventDefault();
+        toggleAutoPlay();
+      }
+    });
+
+    let touchStartX = null;
+
+    document.querySelector(".card").addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    });
+
+    document.querySelector(".card").addEventListener("touchend", (e) => {
+      if (touchStartX === null) return;
+
+      const diff = e.changedTouches[0].screenX - touchStartX;
+
+      if (diff < -45) nextPage();
+      if (diff > 45) prevPage();
+
+      touchStartX = null;
+    });
+
+    narration.addEventListener("ended", () => {
+      if (autoPlay && index < pages.length - 1) {
+        index++;
+        render({ playAfterRender: true });
+      } else {
+        autoPlay = false;
+        playBtn.textContent = "🔊 자동 읽기 시작";
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
